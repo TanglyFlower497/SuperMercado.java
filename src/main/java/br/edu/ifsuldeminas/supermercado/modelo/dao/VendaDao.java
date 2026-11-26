@@ -8,29 +8,29 @@ import java.util.List;
 public class VendaDao extends GenericoDAO<Venda> {
 
     public void salvar(Venda objVenda) {
-        String sql = "INSERT INTO Venda(data, codCliente, codFuncionario, codFormaPagamento, total, desconto, observacao) VALUES(?,?,?,?,?,?,?)";
+        String sql = "INSERT INTO venda(data, codCliente, codFuncionario, codFormaPagamento, total, desconto, observacao) VALUES(?,?,?,?,?,?,?)";
         save(sql, objVenda.getData(), objVenda.getCliente().getCodigoCliente(), objVenda.getFuncionario().getCodigoFuncionario(),
                 objVenda.getFormaPagamento().getCodigoFormaPagamento(), objVenda.getTotal(), objVenda.getDesconto(), objVenda.getObservacao());
     }
 
     public void alterar(Venda objVenda) {
-        String sql = "UPDATE Venda SET data=?, codCliente=?, codFuncionario=?, codFormaPagamento=?, total=?, desconto=?, observacao=? WHERE codVenda=?";
+        String sql = "UPDATE venda SET data=?, codCliente=?, codFuncionario=?, codFormaPagamento=?, total=?, desconto=?, observacao=? WHERE codVenda=?";
         save(sql, objVenda.getData(), objVenda.getCliente().getCodigoCliente(), objVenda.getFuncionario().getCodigoFuncionario(),
                 objVenda.getFormaPagamento().getCodigoFormaPagamento(), objVenda.getTotal(), objVenda.getDesconto(), objVenda.getObservacao(), objVenda.getCodVenda());
     } 
 
     public void excluir(Venda objVenda) {
-        String sql = "DELETE FROM Venda WHERE codVenda=?";
+        String sql = "DELETE FROM venda WHERE codVenda=?";
         save(sql, objVenda.getCodVenda());
     }
 
     public List<Venda> buscarTodasVendas() {
-        String sql = "SELECT * FROM Venda";
+        String sql = "SELECT * FROM venda";
         return buscarTodos(sql, new VendaRowMapper());
     }
 
     public Venda buscarVendaPorId(int id) {
-        String sql = "SELECT * FROM Venda WHERE codVenda=?";
+        String sql = "SELECT * FROM venda WHERE codVenda=?";
         return buscarPorId(sql, new VendaRowMapper(), id);
     }
 

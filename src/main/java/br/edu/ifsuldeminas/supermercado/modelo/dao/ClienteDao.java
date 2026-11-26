@@ -27,7 +27,7 @@ public class ClienteDao extends GenericoDAO<Cliente>{
     }
 
     public List<Cliente> buscarTodos(){
-        String sql = "SELECT * FROM CLIENTE";
+        String sql = "SELECT * FROM cliente";
         return buscarTodos(sql, new ClienteRowMapper());
     }
     

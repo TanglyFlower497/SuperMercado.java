@@ -12,29 +12,29 @@ import java.util.List;
 public class CompraDao extends GenericoDAO<Compra> {
 
     public void salvar(Compra objCompra) {
-        String sql = "INSERT INTO Compra(data, codFornecedor, total, observacao) VALUES(?,?,?,?)";
+        String sql = "INSERT INTO compra(data, codFornecedor, total, observacao) VALUES(?,?,?,?)";
         save(sql, objCompra.getData(), objCompra.getFornecedor().getCodigoFornecedor(),
                 objCompra.getTotal(), objCompra.getObservacao());
     }
 
     public void alterar(Compra objCompra) {
-        String sql = "UPDATE Compra SET data=?, codFornecedor=?, total=?, observacao=? WHERE codCompra=?";
+        String sql = "UPDATE compra SET data=?, codFornecedor=?, total=?, observacao=? WHERE codCompra=?";
         save(sql, objCompra.getData(), objCompra.getFornecedor().getCodigoFornecedor(),
                 objCompra.getTotal(), objCompra.getObservacao(), objCompra.getCodCompra());
     } 
 
     public void excluir(Compra objCompra) {
-        String sql = "DELETE FROM Compra WHERE codCompra=?";
+        String sql = "DELETE FROM compra WHERE codCompra=?";
         save(sql, objCompra.getCodCompra());
     }
 
     public List<Compra> buscarTodasCompras() {
-        String sql = "SELECT * FROM Compra";
+        String sql = "SELECT * FROM compra";
         return buscarTodos(sql, new CompraRowMapper());
     }
 
     public Compra buscarCompraPorId(int id) {
-        String sql = "SELECT * FROM Compra WHERE codCompra=?";
+        String sql = "SELECT * FROM compra WHERE codCompra=?";
         return buscarPorId(sql, new CompraRowMapper(), id);
     }
 
