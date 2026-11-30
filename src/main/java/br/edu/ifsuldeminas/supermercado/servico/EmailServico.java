@@ -10,6 +10,11 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -39,6 +44,13 @@ public class EmailServico {
     }
 
     public static boolean enviarLinkRecuperacao(String destino, String nomeUsuario, String link, int validadeMinutos) {
+        // Hospedagens como o plano gratuito do Render bloqueiam SMTP (portas 25/465/587).
+        // Se BREVO_API_KEY existir, o envio é feito por API HTTPS (porta 443), que não é bloqueada.
+        final String chaveBrevo = AppConfig.get("BREVO_API_KEY", null);
+        if (chaveBrevo != null) {
+            return enviarViaBrevo(chaveBrevo, destino, nomeUsuario, link, validadeMinutos);
+        }
+
         final String usuarioSmtp = AppConfig.get("MAIL_USER", null);
         final String senhaSmtp = AppConfig.get("MAIL_PASS", null);
 
@@ -77,12 +89,7 @@ public class EmailServico {
             }
         });
 
-        String corpo = "Olá, " + nomeUsuario + "!\n\n"
-                + "Recebemos um pedido para redefinir a senha da sua conta no sistema Atacado.\n"
-                + "Para escolher uma nova senha, acesse o link abaixo (válido por " + validadeMinutos
-                + " minutos e utilizável uma única vez):\n\n"
-                + link + "\n\n"
-                + "Se você não fez esse pedido, ignore este e-mail: sua senha continua a mesma.\n";
+        String corpo = montarCorpo(nomeUsuario, link, validadeMinutos);
 
         try {
             MimeMessage msg = new MimeMessage(sessao);
@@ -98,6 +105,71 @@ public class EmailServico {
                     + usuarioSmtp, e);
             return false;
         }
+    }
+
+    private static String montarCorpo(String nomeUsuario, String link, int validadeMinutos) {
+        return "Olá, " + nomeUsuario + "!\n\n"
+                + "Recebemos um pedido para redefinir a senha da sua conta no sistema Atacado.\n"
+                + "Para escolher uma nova senha, acesse o link abaixo (válido por " + validadeMinutos
+                + " minutos e utilizável uma única vez):\n\n"
+                + link + "\n\n"
+                + "Se você não fez esse pedido, ignore este e-mail: sua senha continua a mesma.\n";
+    }
+
+    /**
+     * Envio pela API HTTP do Brevo (https://api.brevo.com/v3/smtp/email).
+     * Variáveis: BREVO_API_KEY (chave da API) e MAIL_FROM (remetente JÁ VERIFICADO no Brevo).
+     */
+    private static boolean enviarViaBrevo(String chave, String destino, String nomeUsuario,
+            String link, int validadeMinutos) {
+        final String remetente = AppConfig.get("MAIL_FROM", AppConfig.get("MAIL_USER", null));
+        if (remetente == null) {
+            LOG.severe("BREVO_API_KEY definida, mas MAIL_FROM (remetente verificado no Brevo) não foi configurado.");
+            return false;
+        }
+        String json = "{\"sender\":{\"name\":\"Atacado\",\"email\":\"" + jsonEscape(remetente) + "\"},"
+                + "\"to\":[{\"email\":\"" + jsonEscape(destino) + "\"}],"
+                + "\"subject\":\"Recuperação de senha - Atacado\","
+                + "\"textContent\":\"" + jsonEscape(montarCorpo(nomeUsuario, link, validadeMinutos)) + "\"}";
+        try {
+            HttpClient cliente = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+            HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/smtp/email"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("accept", "application/json")
+                    .header("content-type", "application/json; charset=utf-8")
+                    .header("api-key", chave)
+                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<String> resp = cliente.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                return true;
+            }
+            LOG.severe("Brevo recusou o envio. HTTP " + resp.statusCode() + ": " + resp.body());
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.log(Level.SEVERE, "Envio via Brevo interrompido", e);
+            return false;
+        } catch (Exception e) {
+            LOG.log(Level.SEVERE, "Falha ao enviar e-mail via API do Brevo", e);
+            return false;
+        }
+    }
+
+    private static String jsonEscape(String t) {
+        StringBuilder sb = new StringBuilder(t.length() + 16);
+        for (char c : t.toCharArray()) {
+            switch (c) {
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                default:
+                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c)); else sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     /**
