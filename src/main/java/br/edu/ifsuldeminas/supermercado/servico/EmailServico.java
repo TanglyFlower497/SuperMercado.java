@@ -41,14 +41,22 @@ public class EmailServico {
 
     private static final Logger LOG = Logger.getLogger(EmailServico.class.getName());
 
+    // Remetente padrão (precisa estar VERIFICADO no Brevo). Pode ser sobrescrito pela variável MAIL_FROM.
+    private static final String MAIL_FROM_PADRAO = "supermercadokahi.sistema@gmail.com";
+
+    // Chave da API do Brevo. ATENÇÃO: não coloque a chave real aqui se for subir o código para o GitHub.
+    // O ideal é usar a variável de ambiente BREVO_API_KEY (Render). Enquanto este texto não for
+    // trocado, ele é ignorado e o sistema usa o SMTP/modo desenvolvimento.
+    private static final String BREVO_API_KEY_PADRAO = "chave Brave aqui";
+
     private EmailServico() {
     }
 
     public static boolean enviarLinkRecuperacao(String destino, String nomeUsuario, String link, int validadeMinutos) {
         // Hospedagens como o plano gratuito do Render bloqueiam SMTP (portas 25/465/587).
         // Se BREVO_API_KEY existir, o envio é feito por API HTTPS (porta 443), que não é bloqueada.
-        final String chaveBrevo = AppConfig.get("BREVO_API_KEY", null);
-        if (chaveBrevo != null) {
+        final String chaveBrevo = AppConfig.get("BREVO_API_KEY", BREVO_API_KEY_PADRAO);
+        if (chaveBrevo != null && !chaveBrevo.isBlank() && !chaveBrevo.equals("chave Brave aqui")) {
             return enviarViaBrevo(chaveBrevo, destino, nomeUsuario, link, validadeMinutos);
         }
 
@@ -123,11 +131,7 @@ public class EmailServico {
      */
     private static boolean enviarViaBrevo(String chave, String destino, String nomeUsuario,
             String link, int validadeMinutos) {
-        final String remetente = AppConfig.get("MAIL_FROM", AppConfig.get("MAIL_USER", null));
-        if (remetente == null) {
-            LOG.severe("BREVO_API_KEY definida, mas MAIL_FROM (remetente verificado no Brevo) não foi configurado.");
-            return false;
-        }
+        final String remetente = AppConfig.get("MAIL_FROM", MAIL_FROM_PADRAO);
         String json = "{\"sender\":{\"name\":\"Atacado\",\"email\":\"" + jsonEscape(remetente) + "\"},"
                 + "\"to\":[{\"email\":\"" + jsonEscape(destino) + "\"}],"
                 + "\"subject\":\"Recuperação de senha - Atacado\","
